@@ -1,0 +1,45 @@
+name: Build MenuShaders for GD 2.2091
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract MenuShaders source
+        id: extract
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter *.zip | Select-Object -First 1
+          if (!$zip) {
+            throw "Cannot find source ZIP"
+          }
+          New-Item -ItemType Directory -Force -Path source
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath source -Force
+          $project = Get-ChildItem -Path source -Filter CMakeLists.txt -Recurse | Select-Object -First 1
+          if (!$project) {
+            throw "Cannot find CMakeLists.txt"
+          }
+          $projectDir = Split-Path $project.FullName
+          "project-path=$projectDir" >> $env:GITHUB_OUTPUT
+
+      - name: Build Geode mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          path: ${{ steps.extract.outputs.project-path }}
+
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MenuShaders-Windows-GD-2.2091
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
